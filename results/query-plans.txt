@@ -1,0 +1,102 @@
+                                                             version                                                             
+---------------------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 18.7 (Postgres.app) on aarch64-apple-darwin23.6.0, compiled by Apple clang version 15.0.0 (clang-1500.3.9.4), 64-bit
+(1 row)
+
+  count  
+---------
+ 1200000
+(1 row)
+
+                                                                        QUERY PLAN                                                                        
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.43..5.93 rows=51 width=85) (actual time=2.349..2.398 rows=51.00 loops=1)
+   Buffers: shared hit=54 read=3
+   ->  Index Scan using transactions_owner_date on transactions  (cost=0.43..64872.68 rows=600891 width=85) (actual time=2.349..2.396 rows=51.00 loops=1)
+         Index Cond: ((user_id = 1) AND (date >= '2025-01-01'::date) AND (date < '2026-01-01'::date))
+         Index Searches: 1
+         Buffers: shared hit=54 read=3
+ Planning:
+   Buffers: shared hit=52 read=3
+ Planning Time: 0.778 ms
+ Execution Time: 2.409 ms
+(10 rows)
+
+
+Final report plan:
+                                                                                                           QUERY PLAN                                                                                                           
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=25150.84..25151.57 rows=292 width=306) (actual time=68.215..69.168 rows=24.00 loops=1)
+   Sort Key: g.period, c.name, g.type
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=3695 read=1
+   CTE grouped
+     ->  Finalize GroupAggregate  (cost=24978.81..25093.93 rows=292 width=104) (actual time=68.081..69.077 rows=24.00 loops=1)
+           Group Key: (to_char((transactions.date)::timestamp with time zone, 'YYYY-MM'::text)), transactions.category_id, ('EXPENSE'::text)
+           Buffers: shared hit=3694 read=1
+           ->  Gather Merge  (cost=24978.81..25080.06 rows=701 width=104) (actual time=68.061..69.051 rows=24.00 loops=1)
+                 Workers Planned: 2
+                 Workers Launched: 2
+                 Buffers: shared hit=3694 read=1
+                 ->  Partial GroupAggregate  (cost=23978.78..23999.12 rows=292 width=104) (actual time=30.188..30.217 rows=8.00 loops=3)
+                       Group Key: (to_char((transactions.date)::timestamp with time zone, 'YYYY-MM'::text)), transactions.category_id, ('EXPENSE'::text)
+                       Buffers: shared hit=3694 read=1
+                       ->  Sort  (cost=23978.78..23981.83 rows=1218 width=104) (actual time=30.182..30.190 rows=243.33 loops=3)
+                             Sort Key: (to_char((transactions.date)::timestamp with time zone, 'YYYY-MM'::text)), transactions.category_id, ('EXPENSE'::text)
+                             Sort Method: quicksort  Memory: 42kB
+                             Buffers: shared hit=3694 read=1
+                             Worker 0:  Sort Method: quicksort  Memory: 25kB
+                             Worker 1:  Sort Method: quicksort  Memory: 44kB
+                             ->  Result  (cost=8889.85..23916.36 rows=1218 width=104) (actual time=30.025..30.117 rows=243.33 loops=3)
+                                   Buffers: shared hit=3662 read=1
+                                   ->  Parallel Append  (cost=8889.85..23898.09 rows=1218 width=76) (actual time=28.677..28.722 rows=243.33 loops=3)
+                                         Buffers: shared hit=3662 read=1
+                                         ->  HashAggregate  (cost=23873.72..23892.00 rows=1462 width=76) (actual time=63.169..63.223 rows=365.00 loops=1)
+                                               Group Key: transactions.date, transactions.category_id
+                                               Buffers: shared hit=2562
+                                               Worker 1:  Batches: 1  Memory Usage: 209kB
+                                               ->  Index Only Scan using transactions_expense_report on transactions  (cost=0.42..20484.40 rows=451910 width=18) (actual time=0.050..23.762 rows=449271.00 loops=1)
+                                                     Index Cond: ((user_id = 1) AND (date >= '2025-01-01'::date) AND (date < '2026-01-01'::date))
+                                                     Heap Fetches: 0
+                                                     Index Searches: 1
+                                                     Buffers: shared hit=2562
+                                         ->  HashAggregate  (cost=8889.85..8908.13 rows=1462 width=76) (actual time=22.861..22.914 rows=365.00 loops=1)
+                                               Group Key: transactions_1.date, transactions_1.category_id
+                                               Batches: 1  Memory Usage: 209kB
+                                               Buffers: shared hit=1100 read=1
+                                               ->  Index Only Scan using transactions_income_report on transactions transactions_1  (cost=0.42..7772.49 rows=148981 width=18) (actual time=0.185..9.076 rows=149757.00 loops=1)
+                                                     Index Cond: ((user_id = 1) AND (date >= '2025-01-01'::date) AND (date < '2026-01-01'::date))
+                                                     Heap Fetches: 0
+                                                     Index Searches: 1
+                                                     Buffers: shared hit=1100 read=1
+   ->  Hash Join  (cost=17.27..44.96 rows=292 width=306) (actual time=68.149..68.208 rows=24.00 loops=1)
+         Hash Cond: (g.category_id = c.id)
+         Buffers: shared hit=1101 read=1
+         ->  Merge Join  (cost=0.07..26.98 rows=292 width=136) (actual time=68.128..68.184 rows=24.00 loops=1)
+               Merge Cond: (grouped.period = g.period)
+               Buffers: shared hit=1100 read=1
+               ->  WindowAgg  (cost=0.07..14.26 rows=200 width=64) (actual time=68.116..68.165 rows=12.00 loops=1)
+                     Window: w1 AS (ORDER BY grouped.period ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+                     Storage: Memory  Maximum Storage: 17kB
+                     Buffers: shared hit=1100 read=1
+                     ->  GroupAggregate  (cost=0.00..11.26 rows=200 width=64) (actual time=68.102..68.152 rows=12.00 loops=1)
+                           Group Key: grouped.period
+                           Buffers: shared hit=1100 read=1
+                           ->  CTE Scan on grouped  (cost=0.00..5.84 rows=292 width=96) (actual time=68.086..68.138 rows=24.00 loops=1)
+                                 Storage: Memory  Maximum Storage: 18kB
+                                 Buffers: shared hit=1100 read=1
+               ->  Materialize  (cost=0.00..6.57 rows=292 width=104) (actual time=0.004..0.007 rows=24.00 loops=1)
+                     Storage: Memory  Maximum Storage: 17kB
+                     ->  CTE Scan on grouped g  (cost=0.00..5.84 rows=292 width=104) (actual time=0.001..0.002 rows=24.00 loops=1)
+                           Storage: Memory  Maximum Storage: 18kB
+         ->  Hash  (cost=13.20..13.20 rows=320 width=186) (actual time=0.015..0.015 rows=6.00 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 9kB
+               Buffers: shared hit=1
+               ->  Seq Scan on categories c  (cost=0.00..13.20 rows=320 width=186) (actual time=0.011..0.012 rows=6.00 loops=1)
+                     Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=289 read=22
+ Planning Time: 5.150 ms
+ Execution Time: 69.271 ms
+(72 rows)
+

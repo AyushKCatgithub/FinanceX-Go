@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: financex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: financex
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U financex -d financex']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    build: .
+    environment:
+      GIN_MODE: release
+      DATABASE_URL: 'host=db user=financex password=${POSTGRES_PASSWORD} dbname=financex port=5432 sslmode=disable TimeZone=UTC'
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      METRICS_TOKEN: ${METRICS_TOKEN:?Set METRICS_TOKEN}
+      DD_TRACE_ENABLED: ${DD_TRACE_ENABLED:-false}
+      DD_AGENT_HOST: datadog
+      DD_ENV: local
+      DD_SERVICE: financex
+      DD_VERSION: ${DD_VERSION:-dev}
+    ports: ['127.0.0.1:8080:8080']
+    depends_on:
+      db:
+        condition: service_healthy
+    secrets: [metrics_token]
+  prometheus:
+    image: prom/prometheus:v3.8.0
+    command: ['--config.file=/etc/prometheus/prometheus.yml']
+    volumes: ['./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro']
+    secrets: [metrics_token]
+    ports: ['127.0.0.1:9090:9090']
+    depends_on: [api]
+  datadog:
+    image: gcr.io/datadoghq/agent:7
+    profiles: [datadog]
+    environment:
+      DD_API_KEY: ${DD_API_KEY:-}
+      DD_SITE: ${DD_SITE:-datadoghq.com}
+      DD_APM_ENABLED: 'true'
+      DD_APM_NON_LOCAL_TRAFFIC: 'true'
+      DD_PROCESS_AGENT_ENABLED: 'false'
+      DD_HOSTNAME: financex-local
+volumes:
+  postgres_data:
+secrets:
+  metrics_token:
+    environment: METRICS_TOKEN

@@ -1,0 +1,6 @@
+.env
+.idea/
+bin/
+results/*.json
+*.out
+__pycache__/
