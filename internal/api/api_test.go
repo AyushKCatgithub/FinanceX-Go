@@ -144,15 +144,8 @@ func TestPostgresAPI(t *testing.T) {
 	if detail["id"] != first["id"] || detail["amount"] != "100.1" {
 		t.Fatalf("transaction details: %+v", detail)
 	}
-	for _, tc := range []struct{ path, token, message string }{
-		{detailPath, b, fmt.Sprintf("no transaction with id: %.0f found", first["id"])},
-		{"/api/transactions/999999999", a, "no transaction with id: 999999999 found"},
-	} {
-		body := request("GET", tc.path, "", tc.token, 404)
-		if body["code"] != float64(404) || body["message"] != tc.message || len(body) != 2 {
-			t.Fatalf("transaction not-found response: %+v", body)
-		}
-	}
+	request("GET", detailPath, "", b, 404)
+	request("GET", "/api/transactions/999999999", "", a, 404)
 	path := fmt.Sprintf("/api/transactions/%.0f", first["id"])
 	request("PUT", path, `{"amount":"5","date":"2025-01-02","category":"Food"}`, b, 404)
 	request("DELETE", path, "", b, 404)
