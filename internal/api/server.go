@@ -142,6 +142,7 @@ func (s *Server) Router() *gin.Engine {
 	a.GET("/reports/monthly/:year/:month", s.report)
 	a.GET("/reports/yearly/:year", s.report)
 	a.GET("/admin/stats", s.stats)
+	a.GET("/transactions/:id", s.getTransaction)
 	return r
 }
 func (s *Server) db(c *gin.Context) *gorm.DB      { return s.DB.WithContext(c.Request.Context()) }

@@ -142,3 +142,20 @@ func (s *Server) deleteTransaction(c *gin.Context) {
 	}
 	c.Status(204)
 }
+func (s *Server) getTransaction(c *gin.Context) {
+	id, ok := pathID(c)
+	if !ok {
+		return
+	}
+	var transaction Transaction
+	err := s.db(c).
+		Select("id, category_id, type, amount, to_char(date, 'YYYY-MM-DD') AS date, description").
+		Where("id = ? AND user_id = ?", id, owner(c)).
+		Take(&transaction).
+		Error
+	if err != nil {
+		dbError(c, err)
+		return
+	}
+	c.JSON(200, transaction)
+}
