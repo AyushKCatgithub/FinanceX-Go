@@ -40,7 +40,15 @@ func TestPolicyAndMetrics(t *testing.T) {
 	for _, tc := range []struct {
 		role, path, method string
 		want               bool
-	}{{"ROLE_USER", "/api/admin/stats", "GET", false}, {"ROLE_ADMIN", "/api/admin/stats", "GET", true}, {"ROLE_USER", "/api/transactions/1", "PUT", true}, {"ROLE_USER", "/api/reports/yearly/2025", "GET", true}, {"ROLE_USER", "/api/nope", "GET", false}} {
+	}{
+		{"ROLE_USER", "/api/admin/stats", "GET", false},
+		{"ROLE_ADMIN", "/api/admin/stats", "GET", true},
+		{"ROLE_USER", "/api/transactions/1", "GET", true},
+		{"ROLE_ADMIN", "/api/transactions/1", "GET", true},
+		{"ROLE_USER", "/api/transactions/1", "PUT", true},
+		{"ROLE_USER", "/api/reports/yearly/2025", "GET", true},
+		{"ROLE_USER", "/api/nope", "GET", false},
+	} {
 		got, err := s.Policy.Enforce(tc.role, tc.path, tc.method)
 		if err != nil || got != tc.want {
 			t.Fatalf("policy %+v: %v %v", tc, got, err)
@@ -131,6 +139,13 @@ func TestPostgresAPI(t *testing.T) {
 	request("POST", "/api/transactions", `{"amount":"100","date":"2025-01-01","category":"Secret"}`, b, 404)
 	request("DELETE", "/api/categories/Secret", "", b, 404)
 	first := request("POST", "/api/transactions", `{"amount":"100.10","date":"2025-01-01","category":"Secret","description":"x"}`, a, 201)
+	detailPath := fmt.Sprintf("/api/transactions/%.0f", first["id"])
+	detail := request("GET", detailPath, "", a, 200)
+	if detail["id"] != first["id"] || detail["amount"] != "100.1" {
+		t.Fatalf("transaction details: %+v", detail)
+	}
+	request("GET", detailPath, "", b, 404)
+	request("GET", "/api/transactions/999999999", "", a, 404)
 	path := fmt.Sprintf("/api/transactions/%.0f", first["id"])
 	request("PUT", path, `{"amount":"5","date":"2025-01-02","category":"Food"}`, b, 404)
 	request("DELETE", path, "", b, 404)
